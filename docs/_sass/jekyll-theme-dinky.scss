@@ -44,7 +44,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 p, ul, ol, table, dl {
-  margin:0 0 22px;
+  margin:0 0 0px;
 }
 
 h1, h2, h3 {
@@ -154,7 +154,7 @@ img {
 
 p img, .emoji {
   display: inline;
-  margin: 0;
+  margin: 20px 0 10px 0;
   padding: 0;
   vertical-align: middle;
   text-align: center;
@@ -169,6 +169,10 @@ code, pre {
   font-size:14px;
 }
 
+code.highlighter-rouge {
+  background-color: #ccc
+}
+
 pre {
 	padding: 4px 12px;
   background: #FDFEFB;
@@ -177,6 +181,7 @@ pre {
   overflow: auto;
   overflow-y: hidden;
 	margin-bottom: 32px;
+  margin-top: 10px;
 }
 
 
@@ -326,6 +331,10 @@ section {
   padding-bottom:50px;
 }
 
+/* shoutout to developer tools for letting me copy the exact selector for this */
+body > div > section > ul:nth-child(5) {
+  padding-top: 15px;
+}
 
 /* Footer */
 
@@ -421,4 +430,12 @@ footer {
     font-size:12pt;
     color:#444;
   }
+}
+
+sup {
+    vertical-align: super;
+    font-weight: bold;
+    text-decoration: underline;
+    padding-left: 2px;
+    padding-right: 2px;
 }
