@@ -1,4 +1,4 @@
-# This file was auto-generated at 2026-11-27 22:22:20 UTC. Do not edit.
+# This file was auto-generated at 2026-12-20 02:58:50 UTC. Do not edit.
 ---
 toc:
 - title: Main
@@ -42,4 +42,6 @@ toc:
     url: "/git-rebasing.html"
   - title: Replacing the Telus NH20A with an X-ONU-SFPP in a Dream Machine SE
     url: "/fiber.html"
+  - title: Diskless Gentoo Linux on Raspberry Pis with TFTP and iSCSI
+    url: "/diskless-pis.html"
   url: "/random-projects.html"
