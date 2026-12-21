@@ -630,9 +630,9 @@ sed -i "s,f0:12345:respawn:/sbin/agetty 9600 ttyAMA0 vt100,#f0:12345:respawn:/sb
 And now some random `XDG_RUNTIME_DIR` [nonsense][gentoo-wiki-sddm] that I had to do to keep the user session from being weird. This may be unnecessary in the future.
 
 ```shell
-cat > /etc/profile.d/xdg-runtime.sh <<EOF
+cat > /etc/profile.d/xdg-runtime.sh <<"EOF"
 if [ -z "$XDG_RUNTIME_DIR" ]; then
-    export XDG_RUNTIME_DIR="/run/user/\$(id -u)"
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
     if [ ! -d "$XDG_RUNTIME_DIR" ]; then
         mkdir -p "$XDG_RUNTIME_DIR"
         chmod 700 "$XDG_RUNTIME_DIR"
