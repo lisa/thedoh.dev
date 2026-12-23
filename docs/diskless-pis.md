@@ -712,15 +712,15 @@ printf "root=UUID=%s " $(lsblk -lnp -o FSTYPE,MOUNTPOINTS,UUID | awk '$1 == "ext
 # start of the netroot stanza, starting with the IP of the iSCSI host (aka the NAS)
 printf "netroot=iscsi:%s" $(iscsiadm -m session | awk '{print $3}' | cut -d : -f 1) >> /boot/cmdline.txt
 # Four literal : for unspecified default values
-printf "::::" /boot/cmdline.txt
+printf "::::" >> /boot/cmdline.txt
 # Start of the iSCSI target+initiator combo parameter, first, find the session aka iSCSI target name
-printf "%s " $(iscsiadm -m session | awk '{print $4}') /boot/cmdline.txt
+printf "%s " $(iscsiadm -m session | awk '{print $4}') >> /boot/cmdline.txt
 # Pluck the iSCSI initiator out of the file we wrote so long ago
-printf "iscsi-initiator=%s:" $(cut -d = -f 2- /etc/iscsi/initiatorname.iscsi) /boot/cmdline.txt
+printf "iscsi-initiator=%s:" $(cut -d = -f 2- /etc/iscsi/initiatorname.iscsi) >> /boot/cmdline.txt
 # Last part of the netroot:iscsi stanza, 01 for which LUN in the target to use, the required : is in the previous line
-printf "01 " /boot/cmdline.txt
+printf "01 " >> /boot/cmdline.txt
 # last part of the cmdline.txt is that it should all be readwrite
-printf "rw" /boot/cmdline.txt
+printf "rw" >> /boot/cmdline.txt
 
 cat > /boot/config.txt <<EOF
 initramfs $(find /boot -name "initramfs-*.img" -exec basename {} \;) followkernel
