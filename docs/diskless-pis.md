@@ -610,8 +610,10 @@ EOF
 Write a sudoers fragment so the user account can get root:
 
 ```shell
+mkdir /etc/sudoers.d
 cat > /etc/sudoers.d/wheel <<EOF
 %wheel ALL=(ALL:ALL) NOPASSWD: ALL
+EOF
 ```
 
 Swap to the `swclock` because the Raspberry Pi 4B doesn't have a realtime clock (to say nothing of a battery so as to maintain the non-existent RTC while powered down)[^19].
