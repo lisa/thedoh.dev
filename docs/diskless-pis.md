@@ -49,7 +49,7 @@ This is pretty long, so here's a table of contents:
       * [Map iSCSI LUN to Host](#map-iscsi-lun-to-host)
     * [TFTP Settings on the Ubiquiti Router](#tftp-settings-on-the-ubiquiti-router)
   * [Gentoo Linux Install](#gentoo-linux-install)
-    * [Debian host Springboard](#debian-host-springboard)
+    * [Debian Host Springboard](#debian-host-springboard)
       * [Linux iSCSI Setup (Host)](#linux-iscsi-setup-host)
       * [Mount /boot over NFS](#mount-boot-over-nfs)
     * [Gentoo Linux Installation](#gentoo-linux-installation)
@@ -294,7 +294,9 @@ And now, finally, the actual Linux part of this whole ordeal can begin! Put the 
 1. Shell code blocks will omit the usual `root@host ~ #` prompt from `PS1`.
 1. Commands that should be run in the Debian host environment will be called out.
 
-### Debian host Springboard
+**Warning:** Some shell commands in this section use `$HOSTNAME`. It is therefor important to make sure the Debian host springboard has a proper hostname set for the node. This is something that can be done at image write time with the Raspberry Pi imager[raspi-imager]. If that is not an option, be vigilant about the commands that are copied/pasted from this document[^21].
+
+### Debian Host Springboard
 
 Even though we're installing Gentoo, there are a couple of things that need to be done in the "live" Debian environment first. So connect a keyboard and monitor to the Pi and become root with `sudo -i`.
 
@@ -302,7 +304,7 @@ Update the deb info, install [Open-iSCSI][open-iscsi] and optionally start `sshd
 
 ```shell
 apt-get update && \
-   systemctl start sshd && \
+   systemctl start ssh && \
    apt-get install -y open-iscsi
 ```
 
@@ -391,14 +393,14 @@ Edit `/mnt/gentoo/etc/portage/make.conf` and add:
 GENTOO_MIRRORS="https://gentoo.mirrors.ovh.net/gentoo-distfiles/ http://gentoo.mirrors.tera-byte.com/ https://mirror.csclub.uwaterloo.ca/gentoo-distfiles/"
 USE="-systemd -X bzip2 crypt gzip magic zlib pam"
 MAKEOPTS="-j5"
-ACCEPT_LICENSE="-* @FREE raspberrypi-videocore-bin"
+ACCEPT_LICENSE="-* @FREE raspberrypi-videocore-bin rpi-eeprom"
 ```
 
-Also in the same file, replace the pre-existing `COMMON_FLAGS` with `COMMON_FLAGS="-O2 -pipe -mcpu=cortex-a72 -mtune=cortex-a72"`.
+Also in the same file, replace the pre-existing `COMMON_FLAGS` with `COMMON_FLAGS="-O2 -pipe -mcpu=cortex-a72 -mtune=cortex-a72"`[^22].
 
 #### Installing the Base System
 
-Proceed to [Installing the Gentoo Base System][amd64-hb-base] section.
+This section will follow parts of the [Installing the Gentoo Base System][amd64-hb-base] section from the AMD64 Installation Handbook.
 
 Copy the `/etc/resolv.conf` from the host into the install space: `cp --dereference /etc/resolv.conf /mnt/gentoo/etc/`.
 
@@ -462,7 +464,7 @@ eselect profile list
 eselect profile set 1
 ```
 
-Set up USE flags. I'm using these. You might want to use other ones, and that's okay.[^10]
+Set up USE flags[^23] and the keyword acceptance for [`dev-embedded/rpi-eeprom`][eeprom-pkg]. I'm using these. You might want to use other ones, and that's okay.[^10]
 
 ```shell
 echo "*/* CPU_FLAGS_ARM: edsp neon neon-fp16 thumb vfp vfpv3 vfpv4 vfp-d32 crc32 asimd v4 v5 v6 v7 v8 thumb2" > /etc/portage/package.use/00cpu-flags
@@ -471,6 +473,8 @@ cat > /etc/portage/package.use/containers << EOF
 
 app-containers/containerd cri device-mapper
 app-containers/cri-o device-mapper
+# for CRI
+net-firewall/iptables conntrack netlink nftables
 EOF
 cat > /etc/portage/package.use/nfs << EOF
 # NFS-related packages
@@ -490,6 +494,14 @@ app-admin/sudo -sendmail
 EOF
 cat > /etc/portage/package.use/git <<EOF
 dev-vcs/git -perl
+app-eselect/eselect-repository git
+EOF
+cat > /etc/portage/package.use/raspberry-pi <<EOF
+dev-embedded/rpi-eeprom pi4
+sys-apps/flashrom -* dummy
+EOF
+cat > /etc/portage/package.accept_keywords/raspberry-pi <<EOF
+dev-embedded/rpi-eeprom ~arm64
 EOF
 ```
 
@@ -522,6 +534,7 @@ I'm installing both [eix][eix] and [gentoolkit][gentoolkit] because I find them 
 * `app-admin/sudo`
 * `app-admin/sysklogd`
 * `dev-embedded/raspberrypi-utils`
+* `dev-embedded/rpi-eeprom`
 * `nfs-fs/nfs-utils`
 * `net-misc/chrony` (to keep the clock synced)
 * `net-misc/dhcp`
@@ -538,6 +551,7 @@ emerge \
   app-portage/eix                \
   app-portage/gentoolkit         \
   dev-embedded/raspberrypi-utils \
+  dev-embedded/rpi-eeprom        \
   dev-vcs/git                    \
   net-fs/nfs-utils               \
   net-misc/chrony                \
@@ -572,16 +586,21 @@ Fix the hostname, including setting up `/etc/hosts`[^13][^14]. This node is call
 **Note:** The `/etc/hosts` file typically has a bunch of comments in it that explain how it works. For the sake of brevity in this guide, all unnecessary comments are omitted.
 
 ```shell
-echo "kube-w3" > /etc/hostname
-echo 'hostname="kube-w3"' > /etc/conf.d/hostname
+echo "$HOSTNAME" > /etc/hostname
+echo 'hostname="$HOSTNAME"' > /etc/conf.d/hostname
 cat > /etc/hosts <<EOF
 # /etc/hosts: Local Host Database
 
-127.0.0.1    kube-w3 localhost
-::1       kube-w3 localhost
+127.0.0.1    $HOSTNAME localhost
+::1       $HOSTNAME localhost
 
-kube-w3 127.0.0.1
-kube-w3 ::1
+$HOSTNAME 127.0.0.1
+$HOSTNAME ::1
+192.168.86.10 kube-cp1
+192.168.86.11 kube-cp2
+192.168.86.12 kube-cp3
+192.168.86.13 kube-w1
+192.168.86.14 kube-w2
 192.168.86.15 kube-w3
 EOF
 ```
@@ -602,8 +621,8 @@ cat > /etc/fstab <<EOF
 
 # <fs>            <mountpoint>    <type>        <opts>        <dump> <pass>
 tmpfs   /run    tmpfs      rw,nosuid,nodev,exec,mode=0755,strictatime 0       0
-192.168.86.67:/volume1/tftp/a640422d /boot nfs4 defaults,nfsvers=4,_netdev 0 0
-UUID=$(lsblk -lnp -o FSTYPE,MOUNTPOINTS,UUID | awk '$1 == "ext4" && $2 == "/" && $3 != "" {print $3}') / ext4 defaults,_netdev 1 1 
+192.168.86.67:/volume1/tftp/$(awk '/Serial/ {print substr($3, 9)}' /proc/cpuinfo) /boot nfs4 defaults,nfsvers=4,_netdev 0 0
+UUID=$(lsblk -lnp -o FSTYPE,MOUNTPOINTS,UUID | awk '$1 == "ext4" && $2 == "/" && $3 != "" {print $3}') / ext4 defaults,_netdev,rshared 1 1 
 EOF
 ```
 
@@ -619,7 +638,7 @@ EOF
 Swap to the `swclock` because the Raspberry Pi 4B doesn't have a realtime clock (to say nothing of a battery so as to maintain the non-existent RTC while powered down)[^19].
 
 ```shell
-rc-update del hwclock boot && \ 
+rc-update del hwclock boot && \
   rc-update add swclock boot
 ```
 
@@ -645,6 +664,16 @@ fi
 EOF
 cat > /etc/profile.d/seatd.sh <<EOF
 export SEATD_SOCK=/run/seatd.sock
+EOF
+```
+
+Set up something to create the `/etc/machine-id` for things that want it. This is something [dbus][dbus-www] typically handlse on its own, but this system does not use dbus.
+
+```shell
+cat > /etc/local.d/99_machine-id.start <<EOF
+#!/usr/bin/bash
+
+[[ ! -s /etc/local.d/99_machine-id.start ]] && uuidgen > /etc/machine-id
 EOF
 ```
 
@@ -743,7 +772,7 @@ EOF
 Remove the stage3 tarball and clean the unused package tarballs:
 
 ```shell
-cd /mnt/gentoo
+cd /
 rm -f stage3-*.tar.xz
 eclean-dist
 ```
@@ -832,19 +861,63 @@ Double check the `/boot/config.txt` and `/boot/cmdline.txt` for appropriate valu
 The whole purpose of this exercise was to explore ways to replace the SD cards in my k8s cluster. This is how I'm provisioning Kubernetes right now. Going forward, these versions will need to be tweaked unless the ARM team stabilizes them. As of the time of this writing, none of them are stable on ARM64.
 
 ```shell
-cat > /etc/portage/package.accept_keywords/kubernetes <<EOF
-=app-containers/cri-tools-1.37.0 ~arm64
-=app-containers/containerd-2.4.3 ~arm64
-=sys-cluster/kubelet-1.37.0 ~arm64
-=sys-cluster/kubectl-1.37.0 ~arm64
-=sys-cluster/kubeadm-1.37.0 ~arm64
+mkdir /etc/modules-load.d || true
+cat > /etc/modules-load.d/containerd.conf <<EOF
+overlay
+br_netfilter
+nf_conntrack
 EOF
+modprobe overlay br_netfilter nf_conntrack
+cat > /etc/sysctl.d/99-kubernetes-cri.conf <<EOF
+net.bridge.bridge-nf-call-iptables  = 1
+net.ipv4.ip_forward                 = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+EOF
+sysctl --system
 emerge \
-  sys-cluster/kubeadm \
-  sys-cluster/kubectl \
-  sys-cluster/kubelet \
-  containers/containerd \
-  app-containers/cri-tools
+  sys-cluster/kubeadm                     \
+  sys-cluster/kubectl                     \
+  sys-cluster/kubelet                     \
+  app-containers/containerd               \
+  app-containers/cri-tools                \
+  app-containers/cni-plugins              \
+  net-firewall/iptables                   \
+  app-eselect/eselect-iptables         && \
+eselect iptables set xtables-nft-multi
+
+cat > /etc/conf.d/kubelet <<"EOF"
+###
+# Kubernetes Kubelet (worker) config
+# This configuration example is tuned for kubeadm
+# Feel free to modify
+
+# If exists kubeadm-flags.env, then source it to get
+# environment variable ${KUBELET_KUBEADM_ARGS}
+if [ -e /var/lib/kubelet/kubeadm-flags.env ]; then
+  source /var/lib/kubelet/kubeadm-flags.env;
+fi
+
+# Pre-defined command-line args for kubeadm
+command_args="--config /var/lib/kubelet/config.yaml \
+        --kubeconfig /etc/kubernetes/kubelet.conf \
+        --bootstrap-kubeconfig /etc/kubernetes/bootstrap-kubelet.conf \
+        ${KUBELET_KUBEADM_ARGS}"
+EOF
+```
+
+Only control plane nodes need the `sys-cluster/kube-apiserver` and `sys-cluster/kube-scheduler` packages. Also, I include `dev-db/etcd` without the server component (the server component is handled in-cluster) to do management of the in-cluster etcd database. There used to be a way to do management of the in-cluster etcd with the in-cluster `etcd` pods, but that is no longer possible[^20].
+
+```shell
+# Only control-plane nodes need these.
+cat > /etc/portage/package.use/etcd <<EOF
+# etcd management
+dev-db/etcd -server
+EOF
+
+emerge  \
+    sys-cluster/kube-apiserver \
+    sys-cluster/kube-scheduler \
+    dev-db/etcd
 ```
 
 Now to write the containerd `config.toml` config file. I fetch it from a gist to keep a standard copy, then add the service to the default runlevel.
@@ -1027,6 +1100,10 @@ No woman is an island. I have many, many external resources that I've leaned on.
 [vim-www]: https://www.vim.org
 [screen-www]: https://www.gnu.org/software/screen/
 [rpi-serialport]: https://wiki.gentoo.org/wiki/Raspberry_Pi_Serial_Ports
+[dbus-www]: https://www.freedesktop.org/wiki/Software/dbus/
+[raspi-imager]: https://www.raspberrypi.com/documentation/computers/imager.html
+[eeprom-pkg]: https://github.com/raspberrypi/rpi-eeprom/
+[flashrom-pkg]: https://packages.gentoo.org/packages/sys-apps/flashrom
 
 ## Footnotes
 
@@ -1049,3 +1126,7 @@ No woman is an island. I have many, many external resources that I've leaned on.
 [^17]: I do want to point out that I was a little surprised to see that the Synology reports the 32GB is in use  after `mkfs.ext4 -j /dev/sda` on the LUN during the installation. For me that isn't a big deal because I was primarily interested in snapshotting, but if someone was keen to "overprovision" storage, they might be in for a rude surprise.
 [^18]: There are ways to speed up the compilation, which are discussed in the [future improvements section](#compilation-times)
 [^19]: The Raspberry Pi 5, on the other hand, _does_ have a realtime clock.
+[^20]: Prior to the inception of this document, my cluster was running Kubernetes `1.30.something` which came with some version of `etcd` that had a shell of some kind in the container image. That's how I used to do my etcd database management (though I knew it was possible to do it a host because there are `HostPath` mounts for data and certs). But during the mass upgrade from `1.30.x` to `1.37.4`, the `etcd` container lost the shell, thus the need to do etcd cluster management on the host. I personally think it's a mistake force users to do this because there could be critical version mismatches, but that's whatever.
+[^21]: You're reviewing all of the commands anyways, right? Not just blindly copying and pasting commands from a random webpage? Right?
+[^22]: It's possible to have a much more tailored set of `CFLAGS` here if one desires, such as perhaps the `+crc` extension or whatever.
+[^23]: For some reason the [`sys-apps/flashrom`][flashrom-pkg] package has a million USE flags that are enabled by default. I don't think any of them are needed for the Pi4 and so I've chosen to simply turn them all off except for `dummy`. Adjust these here if you're doing something fancy.
